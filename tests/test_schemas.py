@@ -1,6 +1,6 @@
 import pytest
 from pydantic import ValidationError
-from evidence_route.schemas import InspectionJob, Evidence, Finding, Report
+from evidence_route.schemas import InspectionJob, Evidence, Finding, Report, ObjectCountingSpec, SopCheckSpec, TaskRequest, ObjectCountingResult
 
 @pytest.mark.parametrize("status,evidence_ids,human_review,accepted",
     [
@@ -84,3 +84,86 @@ def test_report_rejects_missing_evidence(evidence):
     data["evidence"] = []
     with pytest.raises(ValidationError):
         Report(**data)
+
+def test_object_counting_spec_reject_sop():
+    with pytest.raises(ValueError):
+        spec = ObjectCountingSpec(
+        type="object-counting",
+        target_objects=["cattle"],
+        sop_steps=["unexpected SOP step"],)
+
+def test_sop_check_spec_reject_object():
+    with pytest.raises(ValueError):
+        spec = SopCheckSpec(
+            type = "sop-check",
+            sop_steps= ["check"],
+            target_objects = ["cattle"],
+        )
+
+def test_task_request_accept_object_counting():
+    task = TaskRequest(schema_version="0.1",
+                      job_id="job-002",
+                      media_uri="example_img.jpg",
+                      max_cost_usd=100,
+                      max_latency_seconds=0.1,
+                        media_type='image',
+                        task_spec= dict(type="object-counting",
+                                        target_objects=["cattle", "goat"])
+    )
+    assert isinstance(task.task_spec, ObjectCountingSpec)
+    assert task.task_spec.target_objects == ["cattle", "goat"]
+
+def test_request_accept_sop_check():
+    task = TaskRequest(schema_version="0.1",
+                      job_id="job-002",
+                      media_uri="example.mp4",
+                      max_cost_usd=100,
+                      max_latency_seconds=0.1,
+                        media_type='video',
+                        task_spec= dict(type="sop-check",
+                                        sop_steps=["check tiexie", "check train"])
+    )    
+    assert isinstance(task.task_spec, SopCheckSpec)
+    assert task.task_spec.sop_steps == ["check tiexie", "check train"]
+
+def test_task_request_rejects_unknown_task_type():
+    with pytest.raises(ValidationError):
+        task = TaskRequest(schema_version="0.1",
+                      job_id="job-002",
+                      media_uri="example.mp4",
+                      max_cost_usd=100,
+                      max_latency_seconds=0.1,
+                        media_type='video',
+                        task_spec= dict(type="unknown-task", sop_steps=["check tiexie", "check train"]))
+
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_sop_check_rejects_blank_step(blank):
+    with pytest.raises(ValidationError):
+        SopCheckSpec(
+            type="sop-check",
+            sop_steps=["check train", blank],
+        )
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_object_counting_rejects_blank_target(blank):
+    with pytest.raises(ValidationError):
+        ObjectCountingSpec(
+            type="object-counting",
+            target_objects=["cattle", blank],
+        )
+
+@pytest.mark.parametrize("result", [{"cattle":-1, "sheep":5}, {"cattle":0.5, "sheep":0}])
+def test_count_result_is_reject_negative_number(result):
+    with pytest.raises(ValueError):
+        ObjectCountingResult(counts=result)
+
+
+    
+@pytest.mark.parametrize("result", [{"cattle":0, "sheep":5}, {"cattle":2, "sheep":3}, None])
+def test_count_result_accept__count_number_or_none(result):
+    count_result=ObjectCountingResult(counts=result)
+    assert isinstance(count_result, ObjectCountingResult)
+    assert count_result.counts == result
