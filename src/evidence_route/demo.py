@@ -5,7 +5,8 @@
 import argparse
 import json
 from evidence_route.fake_tool import run_fake_inspection
-from evidence_route.schemas import InspectionJob
+from evidence_route.schemas import InspectionJob, TaskRequest, SopCheckSpec, ObjectCountingSpec, ObjectCountingResult
+                                                  
 
 def demo() -> None:
     #argparse
@@ -17,7 +18,22 @@ def demo() -> None:
     with open(args.job_file, "r", encoding="utf-8") as f:
         job_data = json.load(f)
 
-    job = InspectionJob(**job_data)
+    if "task_spec" in job_data:
+        request = TaskRequest(**job_data)
+        if isinstance(request.task_spec, ObjectCountingSpec):
+            print(ObjectCountingResult(counts=None).model_dump_json(indent=2))
+            return
+        job = InspectionJob(
+            schema_version=request.schema_version,
+            job_id=request.job_id,
+            media_uri=request.media_uri,
+            max_cost_usd=request.max_cost_usd,
+            max_latency_seconds=request.max_latency_seconds,
+            sop_steps=request.task_spec.sop_steps,
+        )
+
+    else:
+        job = InspectionJob(**job_data)
     #run the job
     report = run_fake_inspection(job)
 
