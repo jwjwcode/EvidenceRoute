@@ -34,3 +34,35 @@ def run_fake_inspection(job: InspectionJob) -> Report:
         evidence=[],
         cost_usd=0.0,
         latency_ms=1.0)
+
+def fake_detect() -> list[dict[str, str|float]]:
+    detections = [
+    {"label": "dog",    "score": 0.99}, 
+    {"label": "cattle", "score": 0.90}, 
+    {"label": "goat",   "score": 0.50}, 
+    {"label": "cattle", "score": 0.49}, 
+    ]
+    return detections
+
+def count_detection(detections:list[dict], target_objects:list, threshold:float) -> tuple[list[int],dict[str,int]]:
+    """ example input: detections = [
+    {"label": "dog",    "score": 0.99}, 
+    {"label": "cattle", "score": 0.90}, 
+    {"label": "goat",   "score": 0.50}, 
+    {"label": "cattle", "score": 0.49}, 
+    ]
+    target_objects = ["cattle", "goat"]
+    output: counts == {"cattle": 1, "goat": 1}, counted_index=[1,2]"""
+
+    counted_index = []
+    counts = {}
+    for target_object in target_objects:
+        counts[target_object] = 0
+    for ind,detection in enumerate(detections):
+        if detection["label"] in target_objects and detection["score"] >= threshold:
+            counted_index.append(ind)
+            counts[detection["label"]] += 1
+    return counted_index, counts
+
+
+

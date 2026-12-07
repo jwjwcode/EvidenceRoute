@@ -1,6 +1,6 @@
 import pytest
 from evidence_route.schemas import InspectionJob, Report
-from evidence_route.fake_tool import run_fake_inspection
+from evidence_route.fake_tool import run_fake_inspection, count_detection, fake_detect
 
 def test_fake_tool_returns_consistent_hashes(job):
     report1 = run_fake_inspection(job)
@@ -29,3 +29,25 @@ def test_fake_tool_report_structure(job):
         assert finding.status == "uncertain"
         assert finding.evidence_ids == []
         assert finding.requires_human_review is True
+
+
+@pytest.mark.parametrize("detections, target_objects, threshold",
+                         [([
+    {"label": "dog",    "score": 0.99}, 
+    {"label": "cattle", "score": 0.90}, 
+    {"label": "goat",   "score": 0.50}, 
+    {"label": "cattle", "score": 0.49}, 
+    ], ["cattle", "goat"], 0.5), ([], ["cattle", "goat"], 0.5)])
+def test_count_detection(detections, target_objects, threshold):
+    if detections:
+        assert count_detection(detections, target_objects, threshold) == ([1,2], {"cattle":1, "goat":1})
+    else:
+        assert count_detection(detections, target_objects, threshold) == ([], {"cattle":0, "goat":0})
+
+@pytest.mark.parametrize("target_objects, threshold",
+                         [(["cattle", "goat"], 0.5)])
+def test_fake_detect(target_objects, threshold):
+    detections = fake_detect()
+    assert count_detection(detections, target_objects, threshold) == ([1,2], {"cattle":1, "goat":1})
+
+

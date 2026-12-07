@@ -4,7 +4,7 @@
 
 import argparse
 import json
-from evidence_route.fake_tool import run_fake_inspection
+from evidence_route.fake_tool import run_fake_inspection, fake_detect, count_detection
 from evidence_route.schemas import InspectionJob, TaskRequest, SopCheckSpec, ObjectCountingSpec, ObjectCountingResult
                                                   
 
@@ -21,7 +21,10 @@ def demo() -> None:
     if "task_spec" in job_data:
         request = TaskRequest(**job_data)
         if isinstance(request.task_spec, ObjectCountingSpec):
-            print(ObjectCountingResult(counts=None).model_dump_json(indent=2))
+            detections = fake_detect()
+            target_objects = request.task_spec.target_objects
+            _, counts = count_detection(detections, target_objects, threshold=0.5)
+            print(ObjectCountingResult(counts=counts).model_dump_json(indent=2))
             return
         job = InspectionJob(
             schema_version=request.schema_version,
